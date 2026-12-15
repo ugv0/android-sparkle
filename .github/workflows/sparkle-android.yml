@@ -23,7 +23,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install Display, VNC, noVNC, Nginx & Cloudflared
+      - name: Install Runtime & Cloudflared
         shell: bash
         run: |
           git config user.name "sparkle-bot[bot]"
@@ -49,13 +49,15 @@ jobs:
           push_status "installing_packages" false false "" "$START_TS"
 
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb x11vnc websockify novnc nginx openbox curl jq android-tools-adb python3 libpulse0 libnss3 libgl1 libegl1 libxcomposite1 libxcursor1 libxi6 libxtst6 libxkbcommon-x11-0 libxcb-cursor0
+          sudo apt-get install -y -qq nginx curl jq android-tools-adb python3 python3-pil
 
           curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
           chmod +x /tmp/cloudflared
 
-      - name: Install Android System Image & Boot Sparkle AVD
+      - name: Install Android System Image & Boot Real Android 11 OS
         shell: bash
+        env:
+          SPARKLE_BRIDGE_SECRET: ${{ secrets.SPARKLE_BRIDGE_SECRET }}
         run: |
           START_TS=$(cat /tmp/sparkle_start)
           KVM_OK=false
@@ -96,25 +98,17 @@ jobs:
             AVD_INI=$(find "$HOME" -name "config.ini" 2>/dev/null | grep "sparkle_avd" | head -n 1 || echo "$ANDROID_AVD_HOME/sparkle_avd.avd/config.ini")
             mkdir -p "$(dirname "$AVD_INI")"
           fi
-          printf "hw.lcd.width=540\nhw.lcd.height=960\nhw.lcd.density=240\nhw.ramSize=2048\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\n" >> "$AVD_INI"
+          printf "hw.lcd.width=540\nhw.lcd.height=960\nhw.lcd.density=240\nhw.ramSize=3072\nhw.cpu.ncore=4\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\n" >> "$AVD_INI"
 
           push_status "starting_display_and_tunnel" false ""
 
-          export DISPLAY=:99
-          Xvfb :99 -screen 0 560x980x24 -ac >/tmp/xvfb.log 2>&1 &
-          sleep 2
-          openbox >/tmp/openbox.log 2>&1 &
-
-          x11vnc -display :99 -forever -shared -nopw -rfbport 5900 -xkb >/tmp/x11vnc.log 2>&1 &
-          websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
           python3 sparkle_bridge.py >/tmp/bridge.log 2>&1 &
-
           sudo cp nginx.sparkle.conf /etc/nginx/sites-available/default
           sudo service nginx restart || sudo nginx -s reload || true
 
           nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
           TUNNEL_URL=""
-          for i in $(seq 1 20); do
+          for i in $(seq 1 25); do
             TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log | head -n 1 || true)
             [ -n "$TUNNEL_URL" ] && break
             sleep 2
@@ -127,13 +121,7 @@ jobs:
           if [ "$KVM_OK" = "false" ]; then
             ACCEL_FLAG="-accel off"
           fi
-          nohup "$SDK_ROOT/emulator/emulator" -avd sparkle_avd -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skin 540x960 $ACCEL_FLAG >/tmp/emulator.log 2>&1 &
-          sleep 6
-          if ! pgrep -f qemu-system >/dev/null 2>&1; then
-            echo "GUI emulator exited early, log:"
-            cat /tmp/emulator.log || true
-            nohup "$SDK_ROOT/emulator/emulator" -avd sparkle_avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect $ACCEL_FLAG >/tmp/emulator.log 2>&1 &
-          fi
+          nohup "$SDK_ROOT/emulator/emulator" -avd sparkle_avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect $ACCEL_FLAG >/tmp/emulator.log 2>&1 &
 
           ADB_READY=false
           for i in $(seq 1 90); do
@@ -143,10 +131,6 @@ jobs:
             fi
             sleep 5
           done
-          if [ "$ADB_READY" = "false" ]; then
-            echo "ADB not ready after boot wait; emulator.log:"
-            tail -n 40 /tmp/emulator.log || true
-          fi
 
           adb shell settings put system screen_off_timeout 2147483647 2>/dev/null || true
           adb shell input keyevent 82 2>/dev/null || true
