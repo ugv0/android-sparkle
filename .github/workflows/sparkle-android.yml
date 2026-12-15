@@ -49,7 +49,7 @@ jobs:
           push_status "installing_packages" false false "" "$START_TS"
 
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb x11vnc websockify novnc nginx openbox curl jq android-tools-adb python3
+          sudo apt-get install -y -qq xvfb x11vnc websockify novnc nginx openbox curl jq android-tools-adb python3 libpulse0 libnss3 libgl1 libegl1 libxcomposite1 libxcursor1 libxi6 libxtst6 libxkbcommon-x11-0 libxcb-cursor0
 
           curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
           chmod +x /tmp/cloudflared
@@ -122,11 +122,18 @@ jobs:
 
           push_status "booting_android" false "$TUNNEL_URL"
 
+          adb start-server || true
           ACCEL_FLAG=""
           if [ "$KVM_OK" = "false" ]; then
             ACCEL_FLAG="-accel off"
           fi
           nohup "$SDK_ROOT/emulator/emulator" -avd sparkle_avd -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skin 540x960 $ACCEL_FLAG >/tmp/emulator.log 2>&1 &
+          sleep 6
+          if ! pgrep -f qemu-system >/dev/null 2>&1; then
+            echo "GUI emulator exited early, log:"
+            cat /tmp/emulator.log || true
+            nohup "$SDK_ROOT/emulator/emulator" -avd sparkle_avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect $ACCEL_FLAG >/tmp/emulator.log 2>&1 &
+          fi
 
           ADB_READY=false
           for i in $(seq 1 90); do
@@ -136,6 +143,10 @@ jobs:
             fi
             sleep 5
           done
+          if [ "$ADB_READY" = "false" ]; then
+            echo "ADB not ready after boot wait; emulator.log:"
+            tail -n 40 /tmp/emulator.log || true
+          fi
 
           adb shell settings put system screen_off_timeout 2147483647 2>/dev/null || true
           adb shell input keyevent 82 2>/dev/null || true
