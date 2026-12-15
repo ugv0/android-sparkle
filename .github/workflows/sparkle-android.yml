@@ -92,14 +92,7 @@ jobs:
 
           echo "no" | avdmanager create avd -n sparkle_avd -k "system-images;android-30;default;x86_64" --force
           AVD_INI="$HOME/.android/avd/sparkle_avd.avd/config.ini"
-          printf "hw.lcd.width=540
-hw.lcd.height=960
-hw.lcd.density=240
-hw.ramSize=2048
-hw.keyboard=yes
-hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader_indirect
-" >> "$AVD_INI"
+          printf "hw.lcd.width=540\nhw.lcd.height=960\nhw.lcd.density=240\nhw.ramSize=2048\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\n" >> "$AVD_INI"
 
           push_status "starting_display_and_tunnel" false ""
 
@@ -112,30 +105,7 @@ hw.gpu.mode=swiftshader_indirect
           websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
           python3 sparkle_bridge.py >/tmp/bridge.log 2>&1 &
 
-          sudo tee /etc/nginx/sites-available/default >/dev/null << 'NGINX'
-          server {
-              listen 8080 default_server;
-              location /sparkle-api/ {
-                  proxy_pass http://127.0.0.1:8765/;
-                  proxy_set_header Host $host;
-                  proxy_read_timeout 120s;
-              }
-              location /websockify {
-                  proxy_pass http://127.0.0.1:6080/websockify;
-                  proxy_http_version 1.1;
-                  proxy_set_header Upgrade $http_upgrade;
-                  proxy_set_header Connection "Upgrade";
-                  proxy_read_timeout 3600s;
-              }
-              location / {
-                  proxy_pass http://127.0.0.1:6080/;
-                  proxy_http_version 1.1;
-                  proxy_set_header Upgrade $http_upgrade;
-                  proxy_set_header Connection "Upgrade";
-                  proxy_read_timeout 3600s;
-              }
-          }
-          NGINX
+          sudo python3 -c 'open("/etc/nginx/sites-available/default","w").write("server {\n    listen 8080 default_server;\n    location /sparkle-api/ {\n        proxy_pass http://127.0.0.1:8765/;\n        proxy_set_header Host $host;\n        proxy_read_timeout 120s;\n    }\n    location /websockify {\n        proxy_pass http://127.0.0.1:6080/websockify;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection "Upgrade";\n        proxy_read_timeout 3600s;\n    }\n    location / {\n        proxy_pass http://127.0.0.1:6080/;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection "Upgrade";\n        proxy_read_timeout 3600s;\n    }\n}\n")'
           sudo service nginx restart || sudo nginx -s reload || true
 
           nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
