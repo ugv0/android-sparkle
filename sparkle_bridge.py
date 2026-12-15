@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import json, os, shlex, subprocess, urllib.request
+import hashlib, hmac, json, os, shlex, subprocess, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SPARKLE_KEY = os.environ.get("SPARKLE_KEY", "1990forever")
+SPARKLE_HASH = "e6194f844a1ccfb930b15bafeb21a536c32c4788de52f4f8977e6f478e81d2a8"
 
 def run_adb(args, timeout=25, binary=False):
     proc = subprocess.run(["adb"] + args, capture_output=True, timeout=timeout)
@@ -30,9 +30,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _authed(self):
         k = (self.headers.get("X-Sparkle-Key") or "").strip()
-        if k == SPARKLE_KEY:
-            return True
-        if "?" in self.path and f"key={SPARKLE_KEY}" in self.path:
+        h = hashlib.sha256(("ascloud-sparkle:" + k).encode("utf-8")).hexdigest() if k else ""
+        if hmac.compare_digest(h, SPARKLE_HASH):
             return True
         self._send_json(401, {"error": "Unauthorized Sparkle access key"})
         return False
