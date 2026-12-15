@@ -1,6 +1,10 @@
 {
-  "phase": "idle",
+  "phase": "installing_packages",
   "adb_ready": false,
+  "kvm": false,
   "tunnel_url": "",
-  "cycle_minutes": 300
+  "started_at": 1797320255,
+  "updated_at": 1797320255,
+  "cycle_minutes": 300,
+  "run_id": "49489614952"
 }
