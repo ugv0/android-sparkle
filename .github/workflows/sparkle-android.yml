@@ -56,8 +56,6 @@ jobs:
 
       - name: Install Android System Image & Boot Sparkle AVD
         shell: bash
-        env:
-          SPARKLE_KEY: "1990forever"
         run: |
           START_TS=$(cat /tmp/sparkle_start)
           KVM_OK=false
@@ -85,13 +83,19 @@ jobs:
 
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
 
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platform-tools" "emulator" "platforms;android-30" "system-images;android-30;default;x86_64" >/dev/null
 
-          echo "no" | avdmanager create avd -n sparkle_avd -k "system-images;android-30;default;x86_64" --force
-          AVD_INI="$HOME/.android/avd/sparkle_avd.avd/config.ini"
+          echo "no" | avdmanager create avd -n sparkle_avd -k "system-images;android-30;default;x86_64" -p "$ANDROID_AVD_HOME/sparkle_avd.avd" --force
+          AVD_INI="$ANDROID_AVD_HOME/sparkle_avd.avd/config.ini"
+          if [ ! -f "$AVD_INI" ]; then
+            AVD_INI=$(find "$HOME" -name "config.ini" 2>/dev/null | grep "sparkle_avd" | head -n 1 || echo "$ANDROID_AVD_HOME/sparkle_avd.avd/config.ini")
+            mkdir -p "$(dirname "$AVD_INI")"
+          fi
           printf "hw.lcd.width=540\nhw.lcd.height=960\nhw.lcd.density=240\nhw.ramSize=2048\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\n" >> "$AVD_INI"
 
           push_status "starting_display_and_tunnel" false ""
