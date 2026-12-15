@@ -109,7 +109,7 @@ jobs:
           websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
           python3 sparkle_bridge.py >/tmp/bridge.log 2>&1 &
 
-          sudo python3 -c 'open("/etc/nginx/sites-available/default","w").write("server {\n    listen 8080 default_server;\n    location /sparkle-api/ {\n        proxy_pass http://127.0.0.1:8765/;\n        proxy_set_header Host $host;\n        proxy_read_timeout 120s;\n    }\n    location /websockify {\n        proxy_pass http://127.0.0.1:6080/websockify;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection "Upgrade";\n        proxy_read_timeout 3600s;\n    }\n    location / {\n        proxy_pass http://127.0.0.1:6080/;\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection "Upgrade";\n        proxy_read_timeout 3600s;\n    }\n}\n")'
+          sudo cp nginx.sparkle.conf /etc/nginx/sites-available/default
           sudo service nginx restart || sudo nginx -s reload || true
 
           nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
