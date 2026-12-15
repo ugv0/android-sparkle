@@ -54,7 +54,7 @@ jobs:
           curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
           chmod +x /tmp/cloudflared
 
-      - name: Install Android System Image & Boot Real Android 11 OS
+      - name: Install Android 15 Google Pixel System Image & Boot OS
         shell: bash
         env:
           SPARKLE_BRIDGE_SECRET: ${{ secrets.SPARKLE_BRIDGE_SECRET }}
@@ -83,6 +83,8 @@ jobs:
 
           push_status "installing_android" false ""
 
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell /usr/local/lib/android/sdk/system-images 2>/dev/null || true
+
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export ANDROID_SDK_ROOT="$SDK_ROOT"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
@@ -90,15 +92,21 @@ jobs:
           export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
 
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "emulator" "platforms;android-30" "system-images;android-30;default;x86_64" >/dev/null
+          sdkmanager "platform-tools" "emulator" "platforms;android-35" "system-images;android-35;google_apis_playstore;x86_64" >/dev/null
 
-          echo "no" | avdmanager create avd -n sparkle_avd -k "system-images;android-30;default;x86_64" -p "$ANDROID_AVD_HOME/sparkle_avd.avd" --force
+          PIXEL_DEV=$(avdmanager list device -c 2>/dev/null | grep -E "^pixel_[56789]" | tail -n 1 || true)
+          [ -z "$PIXEL_DEV" ] && PIXEL_DEV=$(avdmanager list device -c 2>/dev/null | grep -i "pixel" | head -n 1 || true)
+          DEV_FLAG=""
+          [ -n "$PIXEL_DEV" ] && DEV_FLAG="-d $PIXEL_DEV"
+          echo "no" | avdmanager create avd -n sparkle_avd -k "system-images;android-35;google_apis_playstore;x86_64" $DEV_FLAG -p "$ANDROID_AVD_HOME/sparkle_avd.avd" --force
           AVD_INI="$ANDROID_AVD_HOME/sparkle_avd.avd/config.ini"
           if [ ! -f "$AVD_INI" ]; then
             AVD_INI=$(find "$HOME" -name "config.ini" 2>/dev/null | grep "sparkle_avd" | head -n 1 || echo "$ANDROID_AVD_HOME/sparkle_avd.avd/config.ini")
             mkdir -p "$(dirname "$AVD_INI")"
           fi
-          printf "hw.lcd.width=540\nhw.lcd.height=960\nhw.lcd.density=240\nhw.ramSize=3072\nhw.cpu.ncore=4\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\n" >> "$AVD_INI"
+          grep -vE "^(hw\.lcd\.|hw\.ramSize|hw\.cpu\.ncore|disk\.dataPartition|hw\.gpu|hw\.keyboard)" "$AVD_INI" > /tmp/avd_cfg.ini 2>/dev/null || true
+          mv /tmp/avd_cfg.ini "$AVD_INI" 2>/dev/null || true
+          printf "hw.lcd.width=540\nhw.lcd.height=1200\nhw.lcd.density=220\nhw.ramSize=3072\nhw.cpu.ncore=4\ndisk.dataPartition.size=6144M\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\n" >> "$AVD_INI"
 
           push_status "starting_display_and_tunnel" false ""
 
@@ -124,7 +132,7 @@ jobs:
           nohup "$SDK_ROOT/emulator/emulator" -avd sparkle_avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect $ACCEL_FLAG >/tmp/emulator.log 2>&1 &
 
           ADB_READY=false
-          for i in $(seq 1 90); do
+          for i in $(seq 1 120); do
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q "1"; then
               ADB_READY=true
               break
@@ -132,8 +140,13 @@ jobs:
             sleep 5
           done
 
+          adb shell wm size 540x1200 2>/dev/null || true
+          adb shell wm density 220 2>/dev/null || true
           adb shell settings put system screen_off_timeout 2147483647 2>/dev/null || true
+          adb shell wm dismiss-keyguard 2>/dev/null || true
           adb shell input keyevent 82 2>/dev/null || true
+          sleep 1
+          adb shell input keyevent 3 2>/dev/null || true
           push_status "online" "$ADB_READY" "$TUNNEL_URL"
 
           MAX_SECS=$((295 * 60))
