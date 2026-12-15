@@ -332,7 +332,8 @@ def handle_ws_client(handler):
                     elif typ == "move":
                         INPUT_BRIDGE.move(cmd["x"], cmd["y"])
                     elif typ == "up":
-                        INPUT_BRIDGE.up(cmd["x"], cmd["y"])
+                        if not INPUT_BRIDGE.up(cmd["x"], cmd["y"]) and "sx" in cmd and "sy" in cmd:
+                            INPUT_BRIDGE.swipe(cmd["sx"], cmd["sy"], cmd["x"], cmd["y"], cmd.get("ms", 200))
                     elif typ == "swipe":
                         INPUT_BRIDGE.swipe(cmd["x1"], cmd["y1"], cmd["x2"], cmd["y2"], cmd.get("ms", 200))
                     elif typ == "key":
