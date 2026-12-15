@@ -1,10 +1,6 @@
 {
-  "phase": "booting_android",
+  "phase": "idle",
   "adb_ready": false,
-  "kvm": true,
-  "tunnel_url": "https://installing-concepts-laptops-plant.trycloudflare.com",
-  "started_at": 1797318883,
-  "updated_at": 1797318960,
-  "cycle_minutes": 300,
-  "run_id": "49486209296"
+  "tunnel_url": "",
+  "cycle_minutes": 300
 }
