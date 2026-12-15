@@ -1,0 +1,188 @@
+name: Android Sparkle 5h Auto-Restart
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 */5 * * *'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: android-sparkle-node
+  cancel-in-progress: false
+
+jobs:
+  android-node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout Sparkle Workspace
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Display, VNC, noVNC, Nginx & Cloudflared
+        shell: bash
+        run: |
+          git config user.name "sparkle-bot[bot]"
+          git config user.email "sparkle-bot@users.noreply.github.com"
+
+          push_status() {
+            jq -n \
+              --arg phase "$1" \
+              --argjson adb_ready "$2" \
+              --argjson kvm "$3" \
+              --arg tunnel "$4" \
+              --arg started "$5" \
+              --arg run_id "${GITHUB_RUN_ID}" \
+              '{phase:$phase,adb_ready:$adb_ready,kvm:$kvm,tunnel_url:$tunnel,started_at:($started|tonumber),updated_at:(now|floor),cycle_minutes:300,run_id:$run_id}' > status.json
+            git add status.json
+            git commit -m "chore: status $1 [skip ci]" >/dev/null 2>&1 || true
+            git pull --rebase origin main >/dev/null 2>&1 || true
+            git push origin HEAD:main >/dev/null 2>&1 || true
+          }
+
+          START_TS=$(date +%s)
+          echo "$START_TS" > /tmp/sparkle_start
+          push_status "installing_packages" false false "" "$START_TS"
+
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb x11vnc websockify novnc nginx openbox curl jq android-tools-adb python3
+
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+          chmod +x /tmp/cloudflared
+
+      - name: Install Android System Image & Boot Sparkle AVD
+        shell: bash
+        env:
+          SPARKLE_KEY: "1990forever"
+        run: |
+          START_TS=$(cat /tmp/sparkle_start)
+          KVM_OK=false
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm 2>/dev/null || true
+            [ -r /dev/kvm ] && [ -w /dev/kvm ] && KVM_OK=true
+          fi
+
+          push_status() {
+            jq -n \
+              --arg phase "$1" \
+              --argjson adb_ready "$2" \
+              --argjson kvm "$KVM_OK" \
+              --arg tunnel "$3" \
+              --arg started "$START_TS" \
+              --arg run_id "${GITHUB_RUN_ID}" \
+              '{phase:$phase,adb_ready:$adb_ready,kvm:$kvm,tunnel_url:$tunnel,started_at:($started|tonumber),updated_at:(now|floor),cycle_minutes:300,run_id:$run_id}' > status.json
+            git add status.json
+            git commit -m "chore: status $1 [skip ci]" >/dev/null 2>&1 || true
+            git pull --rebase origin main >/dev/null 2>&1 || true
+            git push origin HEAD:main >/dev/null 2>&1 || true
+          }
+
+          push_status "installing_android" false ""
+
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
+
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "emulator" "platforms;android-30" "system-images;android-30;default;x86_64" >/dev/null
+
+          echo "no" | avdmanager create avd -n sparkle_avd -k "system-images;android-30;default;x86_64" --force
+          AVD_INI="$HOME/.android/avd/sparkle_avd.avd/config.ini"
+          cat >> "$AVD_INI" << 'EOF'
+hw.lcd.width=540
+hw.lcd.height=960
+hw.lcd.density=240
+hw.ramSize=2048
+hw.keyboard=yes
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader_indirect
+EOF
+
+          push_status "starting_display_and_tunnel" false ""
+
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 560x980x24 -ac >/tmp/xvfb.log 2>&1 &
+          sleep 2
+          openbox >/tmp/openbox.log 2>&1 &
+
+          x11vnc -display :99 -forever -shared -nopw -rfbport 5900 -xkb >/tmp/x11vnc.log 2>&1 &
+          websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
+          python3 sparkle_bridge.py >/tmp/bridge.log 2>&1 &
+
+          sudo tee /etc/nginx/sites-available/default >/dev/null << 'NGINX'
+server {
+    listen 8080 default_server;
+    location /sparkle-api/ {
+        proxy_pass http://127.0.0.1:8765/;
+        proxy_set_header Host $host;
+        proxy_read_timeout 120s;
+    }
+    location /websockify {
+        proxy_pass http://127.0.0.1:6080/websockify;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_read_timeout 3600s;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:6080/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_read_timeout 3600s;
+    }
+}
+NGINX
+          sudo service nginx restart || sudo nginx -s reload || true
+
+          nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
+          TUNNEL_URL=""
+          for i in $(seq 1 20); do
+            TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log | head -n 1 || true)
+            [ -n "$TUNNEL_URL" ] && break
+            sleep 2
+          done
+
+          push_status "booting_android" false "$TUNNEL_URL"
+
+          ACCEL_FLAG=""
+          if [ "$KVM_OK" = "false" ]; then
+            ACCEL_FLAG="-accel off"
+          fi
+          nohup "$SDK_ROOT/emulator/emulator" -avd sparkle_avd -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skin 540x960 $ACCEL_FLAG >/tmp/emulator.log 2>&1 &
+
+          ADB_READY=false
+          for i in $(seq 1 90); do
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q "1"; then
+              ADB_READY=true
+              break
+            fi
+            sleep 5
+          done
+
+          adb shell settings put system screen_off_timeout 2147483647 2>/dev/null || true
+          adb shell input keyevent 82 2>/dev/null || true
+          push_status "online" "$ADB_READY" "$TUNNEL_URL"
+
+          MAX_SECS=$((295 * 60))
+          while true; do
+            NOW_TS=$(date +%s)
+            if [ $(( NOW_TS - START_TS )) -ge "$MAX_SECS" ]; then
+              echo "Reached 295m 5-hour auto-restart cycle cleanly."
+              break
+            fi
+            sleep 60
+            if ! pgrep -f cloudflared >/dev/null 2>&1; then
+              nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
+              sleep 5
+              TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log | head -n 1 || true)
+            fi
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q "1"; then
+              ADB_READY=true
+            fi
+            push_status "online" "$ADB_READY" "$TUNNEL_URL"
+          done
