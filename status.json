@@ -1,0 +1,6 @@
+{
+  "phase": "idle",
+  "adb_ready": false,
+  "tunnel_url": "",
+  "cycle_minutes": 300
+}
