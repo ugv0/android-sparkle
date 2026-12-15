@@ -8,6 +8,8 @@ BRIDGE_SECRET = os.environ.get("SPARKLE_BRIDGE_SECRET", "").strip()
 FRAME_LOCK = threading.Condition()
 LATEST_JPEG = None
 LATEST_SEQ = 0
+SCREEN_W = 540
+SCREEN_H = 1200
 LAST_ACTIVE = time.time()
 
 def touch_activity():
@@ -21,6 +23,7 @@ def run_adb(args, timeout=25, binary=False):
     return proc.returncode, proc.stdout.decode("utf-8", "ignore"), proc.stderr.decode("utf-8", "ignore")
 
 def capture_raw_jpeg():
+    global SCREEN_W, SCREEN_H
     c, raw, _ = run_adb(["exec-out", "screencap"], timeout=6, binary=True)
     if c != 0 or not raw or len(raw) < 16:
         return None
@@ -34,6 +37,7 @@ def capture_raw_jpeg():
         offset = 12
     else:
         return None
+    SCREEN_W, SCREEN_H = int(w), int(h)
     img = Image.frombuffer("RGBA", (w, h), raw[offset:], "raw", "RGBA", 0, 1).convert("RGB")
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=76, optimize=False)
@@ -129,7 +133,13 @@ class Handler(BaseHTTPRequestHandler):
             booted = (c == 0 and out.strip() == "1")
             _, model, _ = run_adb(["shell", "getprop", "ro.product.model"], timeout=6)
             _, ver, _ = run_adb(["shell", "getprop", "ro.build.version.release"], timeout=6)
-            return self._send_json(200, {"booted": booted, "model": model.strip() or "Android Sparkle", "androidVersion": ver.strip() or "11"})
+            return self._send_json(200, {
+                "booted": booted,
+                "model": model.strip() or "Google Pixel",
+                "androidVersion": ver.strip() or "15",
+                "width": SCREEN_W,
+                "height": SCREEN_H,
+            })
 
         if path == "/stream.mjpg":
             self.send_response(200)
@@ -239,8 +249,10 @@ class Handler(BaseHTTPRequestHandler):
             elif target == "browser":
                 url = str(body.get("url", "https://google.com"))
                 c, out, err = run_adb(["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url])
-            elif target == "calculator":
-                c, out, err = run_adb(["shell", "monkey", "-p", "com.android.calculator2", "1"])
+            elif target == "playstore":
+                c, out, err = run_adb(["shell", "monkey", "-p", "com.android.vending", "-c", "android.intent.category.LAUNCHER", "1"])
+            elif target == "chrome":
+                c, out, err = run_adb(["shell", "monkey", "-p", "com.android.chrome", "-c", "android.intent.category.LAUNCHER", "1"])
             elif target == "dialer":
                 c, out, err = run_adb(["shell", "am", "start", "-a", "android.intent.action.DIAL"])
             else:
