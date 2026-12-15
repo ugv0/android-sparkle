@@ -114,13 +114,25 @@ jobs:
           sudo cp nginx.sparkle.conf /etc/nginx/sites-available/default
           sudo service nginx restart || sudo nginx -s reload || true
 
-          nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
+          nohup /tmp/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
           TUNNEL_URL=""
           for i in $(seq 1 25); do
-            TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log | head -n 1 || true)
+            TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log 2>/dev/null | head -n 1 || true)
             [ -n "$TUNNEL_URL" ] && break
             sleep 2
           done
+          if [ -z "$TUNNEL_URL" ]; then
+            echo "cloudflared initial attempt log:"
+            cat /tmp/tunnel.log 2>/dev/null || true
+            pkill -f cloudflared || true
+            sleep 1
+            nohup /tmp/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
+            for i in $(seq 1 15); do
+              TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log 2>/dev/null | head -n 1 || true)
+              [ -n "$TUNNEL_URL" ] && break
+              sleep 2
+            done
+          fi
 
           push_status "booting_android" false "$TUNNEL_URL"
 
@@ -133,6 +145,9 @@ jobs:
 
           ADB_READY=false
           for i in $(seq 1 120); do
+            if [ -z "$TUNNEL_URL" ]; then
+              TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log 2>/dev/null | head -n 1 || true)
+            fi
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q "1"; then
               ADB_READY=true
               break
@@ -147,6 +162,7 @@ jobs:
           adb shell input keyevent 82 2>/dev/null || true
           sleep 1
           adb shell input keyevent 3 2>/dev/null || true
+          [ -z "$TUNNEL_URL" ] && TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log 2>/dev/null | head -n 1 || true)
           push_status "online" "$ADB_READY" "$TUNNEL_URL"
 
           MAX_SECS=$((295 * 60))
@@ -157,10 +173,15 @@ jobs:
               break
             fi
             sleep 60
-            if ! pgrep -f cloudflared >/dev/null 2>&1; then
-              nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
-              sleep 5
-              TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log | head -n 1 || true)
+            if [ -z "$TUNNEL_URL" ]; then
+              TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log 2>/dev/null | head -n 1 || true)
+            fi
+            if ! pgrep -f cloudflared >/dev/null 2>&1 || [ -z "$TUNNEL_URL" ]; then
+              pkill -f cloudflared || true
+              rm -f /tmp/tunnel.log
+              nohup /tmp/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
+              sleep 6
+              TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log 2>/dev/null | head -n 1 || true)
             fi
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q "1"; then
               ADB_READY=true
