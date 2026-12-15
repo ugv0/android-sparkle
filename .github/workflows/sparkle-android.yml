@@ -53,6 +53,7 @@ jobs:
 
           curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
           chmod +x /tmp/cloudflared
+          curl -fsSL https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-server-v5.1 -o /tmp/scrcpy-server.jar
 
       - name: Install Android 15 Google Pixel System Image & Boot OS
         shell: bash
@@ -121,18 +122,6 @@ jobs:
             [ -n "$TUNNEL_URL" ] && break
             sleep 2
           done
-          if [ -z "$TUNNEL_URL" ]; then
-            echo "cloudflared initial attempt log:"
-            cat /tmp/tunnel.log 2>/dev/null || true
-            pkill -f cloudflared || true
-            sleep 1
-            nohup /tmp/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8080 >/tmp/tunnel.log 2>&1 &
-            for i in $(seq 1 15); do
-              TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log 2>/dev/null | head -n 1 || true)
-              [ -n "$TUNNEL_URL" ] && break
-              sleep 2
-            done
-          fi
 
           push_status "booting_android" false "$TUNNEL_URL"
 
@@ -155,6 +144,7 @@ jobs:
             sleep 5
           done
 
+          adb push /tmp/scrcpy-server.jar /data/local/tmp/scrcpy-server.jar >/dev/null 2>&1 || true
           adb shell wm size 540x1200 2>/dev/null || true
           adb shell wm density 220 2>/dev/null || true
           adb shell settings put system screen_off_timeout 2147483647 2>/dev/null || true

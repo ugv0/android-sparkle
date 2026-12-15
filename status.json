@@ -1,10 +1,6 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://lawn-fighters-institutional-ken.trycloudflare.com",
-  "started_at": 1797321180,
-  "updated_at": 1797324881,
-  "cycle_minutes": 300,
-  "run_id": "49491966651"
+  "phase": "idle",
+  "adb_ready": false,
+  "tunnel_url": "",
+  "cycle_minutes": 300
 }

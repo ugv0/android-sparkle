@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-import base64, hashlib, hmac, io, json, os, shlex, socket, struct, subprocess, threading, time, urllib.parse, urllib.request, zlib
+import base64, hashlib, hmac, io, json, os, queue, shlex, socket, struct, subprocess, threading, time, urllib.parse, urllib.request, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image
 
 BRIDGE_SECRET = os.environ.get("SPARKLE_BRIDGE_SECRET", "").strip()
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+SCRCPY_JAR = "/data/local/tmp/scrcpy-server.jar"
 
 FRAME_LOCK = threading.Condition()
 LATEST_JPEG = None
@@ -23,6 +24,17 @@ def run_adb(args, timeout=25, binary=False):
     if binary:
         return proc.returncode, proc.stdout, proc.stderr.decode("utf-8", "ignore")
     return proc.returncode, proc.stdout.decode("utf-8", "ignore"), proc.stderr.decode("utf-8", "ignore")
+
+def recv_exact_sock(sock, n):
+    chunks = []
+    rem = n
+    while rem > 0:
+        d = sock.recv(rem)
+        if not d:
+            return None
+        chunks.append(d)
+        rem -= len(d)
+    return b"".join(chunks)
 
 def adb_socket_exec(cmd):
     s = socket.create_connection(("127.0.0.1", 5037), timeout=4)
@@ -48,58 +60,7 @@ def adb_socket_exec(cmd):
 class FastInputBridge:
     def __init__(self):
         self.lock = threading.Lock()
-        self.monkey_sock = None
         self.shell_proc = None
-
-    def _ensure_monkey(self):
-        if self.monkey_sock is not None:
-            return True
-        try:
-            run_adb(["forward", "tcp:1080", "tcp:1080"], timeout=4)
-            # Check if monkey already listening, else start it detached inside Android
-            try:
-                s = socket.create_connection(("127.0.0.1", 1080), timeout=0.6)
-                s.settimeout(1.5)
-                self.monkey_sock = s
-                return True
-            except Exception:
-                subprocess.Popen(
-                    ["adb", "shell", "monkey", "--port", "1080"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    stdin=subprocess.DEVNULL,
-                )
-                for _ in range(15):
-                    time.sleep(0.1)
-                    try:
-                        s = socket.create_connection(("127.0.0.1", 1080), timeout=0.6)
-                        s.settimeout(1.5)
-                        self.monkey_sock = s
-                        return True
-                    except Exception:
-                        pass
-        except Exception:
-            pass
-        self.monkey_sock = None
-        return False
-
-    def _send_monkey(self, line):
-        with self.lock:
-            if not self._ensure_monkey():
-                return False
-            try:
-                self.monkey_sock.sendall((line + "\n").encode("ascii"))
-                resp = self.monkey_sock.recv(256)
-                if not resp or b"ERROR" in resp:
-                    raise RuntimeError("Monkey err")
-                return True
-            except Exception:
-                try:
-                    self.monkey_sock.close()
-                except Exception:
-                    pass
-                self.monkey_sock = None
-                return False
 
     def shell_line(self, cmd_line):
         with self.lock:
@@ -123,30 +84,257 @@ class FastInputBridge:
                 return False
 
     def tap(self, x, y):
-        x, y = int(x), int(y)
-        if self._send_monkey(f"tap {x} {y}"):
+        if SCRCPY.send_touch(0, x, y) and SCRCPY.send_touch(1, x, y):
             return True
-        return self.shell_line(f"input tap {x} {y}")
+        return self.shell_line(f"input tap {int(x)} {int(y)}")
 
     def down(self, x, y):
-        return self._send_monkey(f"touch down {int(x)} {int(y)}")
+        return SCRCPY.send_touch(0, x, y)
 
     def move(self, x, y):
-        return self._send_monkey(f"touch move {int(x)} {int(y)}")
+        return SCRCPY.send_touch(2, x, y)
 
-    def up(self, x, y):
-        return self._send_monkey(f"touch up {int(x)} {int(y)}")
+    def up(self, x, y, sx=None, sy=None, ms=200):
+        if SCRCPY.send_touch(1, x, y):
+            return True
+        if sx is not None and sy is not None:
+            return self.swipe(sx, sy, x, y, ms)
+        return False
 
     def swipe(self, x1, y1, x2, y2, ms):
         return self.shell_line(f"input swipe {int(x1)} {int(y1)} {int(x2)} {int(y2)} {int(ms)}")
 
+    def scroll(self, x, y, dx, dy):
+        return SCRCPY.send_scroll(x, y, dx, dy)
+
     def key(self, code):
-        return self.shell_line(f"input keyevent {int(code)}")
+        c = int(code)
+        if SCRCPY.send_key(0, c) and SCRCPY.send_key(1, c):
+            return True
+        return self.shell_line(f"input keyevent {c}")
 
     def text(self, txt):
-        safe = shlex.quote(str(txt).replace(" ", "%s"))
+        s = str(txt or "")
+        if s and SCRCPY.send_text(s):
+            return True
+        safe = shlex.quote(s.replace(" ", "%s"))
         return self.shell_line(f"input text {safe}")
 
+class ScrcpyEngine:
+    def __init__(self):
+        self.active = False
+        self.proc = None
+        self.video_sock = None
+        self.ctrl_sock = None
+        self.ctrl_lock = threading.Lock()
+        self.subs_lock = threading.Lock()
+        self.subscribers = set()
+        self.h264_config = None
+        self.last_idr = None
+
+    def add_sub(self):
+        q = queue.Queue(maxsize=120)
+        with self.subs_lock:
+            self.subscribers.add(q)
+        if self.h264_config:
+            try:
+                q.put_nowait((0, 0, self.h264_config))
+            except Exception:
+                pass
+        if self.last_idr:
+            try:
+                pts, payload = self.last_idr
+                q.put_nowait((1, pts, payload))
+            except Exception:
+                pass
+        self.reset_video()
+        return q
+
+    def remove_sub(self, q):
+        with self.subs_lock:
+            self.subscribers.discard(q)
+
+    def _broadcast(self, kind, pts, payload):
+        with self.subs_lock:
+            subs = list(self.subscribers)
+        for q in subs:
+            if q.full():
+                # Drop older queued deltas smoothly so latency never accumulates
+                try:
+                    while not q.empty():
+                        q.get_nowait()
+                except Exception:
+                    pass
+                if kind == 2:
+                    self.reset_video()
+                    continue
+            try:
+                q.put_nowait((kind, pts, payload))
+            except Exception:
+                pass
+
+    def _send_ctrl(self, data):
+        with self.ctrl_lock:
+            if not self.ctrl_sock:
+                return False
+            try:
+                self.ctrl_sock.sendall(data)
+                return True
+            except Exception:
+                try:
+                    self.ctrl_sock.close()
+                except Exception:
+                    pass
+                self.ctrl_sock = None
+                return False
+
+    def reset_video(self):
+        self._send_ctrl(b"\x11")
+
+    def send_touch(self, action, x, y):
+        # TYPE_INJECT_TOUCH_EVENT = 2
+        x = max(0, min(SCREEN_W - 1, int(x)))
+        y = max(0, min(SCREEN_H - 1, int(y)))
+        a = int(action)
+        pressure = 0 if a == 1 else 0xFFFF
+        act_btn = 0 if a == 2 else 1
+        btns = 0 if a == 1 else 1
+        pkt = struct.pack(">BBqiiHHHii", 2, a, 1, x, y, SCREEN_W, SCREEN_H, pressure, act_btn, btns)
+        return self._send_ctrl(pkt)
+
+    def send_scroll(self, x, y, dx, dy):
+        x = max(0, min(SCREEN_W - 1, int(x)))
+        y = max(0, min(SCREEN_H - 1, int(y)))
+        hfp = max(-32768, min(32767, int(float(dx) * 2048)))
+        vfp = max(-32768, min(32767, int(float(dy) * 2048)))
+        pkt = struct.pack(">BiiHHhhi", 3, x, y, SCREEN_W, SCREEN_H, hfp, vfp, 0)
+        return self._send_ctrl(pkt)
+
+    def send_key(self, action, code):
+        pkt = struct.pack(">BBiii", 0, int(action), int(code), 0, 0)
+        return self._send_ctrl(pkt)
+
+    def send_text(self, s):
+        b = s.encode("utf-8")[:300]
+        pkt = struct.pack(">BI", 1, len(b)) + b
+        return self._send_ctrl(pkt)
+
+    def _cleanup(self):
+        self.active = False
+        for s in (self.video_sock, self.ctrl_sock):
+            if s:
+                try:
+                    s.close()
+                except Exception:
+                    pass
+        self.video_sock = None
+        self.ctrl_sock = None
+        if self.proc:
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+            self.proc = None
+
+    def run_forever(self):
+        global SCREEN_W, SCREEN_H
+        while True:
+            try:
+                c, out, _ = run_adb(["shell", "getprop", "sys.boot_completed"], timeout=5)
+                if c != 0 or out.strip() != "1":
+                    time.sleep(2.0)
+                    continue
+                chk_c, chk_out, _ = run_adb(["shell", "ls", SCRCPY_JAR], timeout=5)
+                if chk_c != 0 or SCRCPY_JAR not in chk_out:
+                    if os.path.exists("/tmp/scrcpy-server.jar"):
+                        run_adb(["push", "/tmp/scrcpy-server.jar", SCRCPY_JAR], timeout=15)
+                    else:
+                        time.sleep(3.0)
+                        continue
+
+                run_adb(["shell", "pkill -f com.genymobile.scrcpy.Server || true"], timeout=5)
+                run_adb(["forward", "tcp:27183", "localabstract:scrcpy"], timeout=5)
+
+                self.proc = subprocess.Popen(
+                    [
+                        "adb", "shell",
+                        f"CLASSPATH={SCRCPY_JAR}",
+                        "app_process", "/", "com.genymobile.scrcpy.Server", "5.1",
+                        "tunnel_forward=true", "audio=false", "control=true", "video=true",
+                        "video_codec=h264", "video_bit_rate=2500000", "max_fps=60",
+                        "cleanup=false", "power_off_on_close=false",
+                        "send_dummy_byte=true", "send_device_meta=true",
+                        "send_stream_meta=true", "send_frame_meta=true",
+                        "video_codec_options=i-frame-interval=1"
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+
+                vs = None
+                for _ in range(30):
+                    time.sleep(0.15)
+                    try:
+                        s = socket.create_connection(("127.0.0.1", 27183), timeout=1.5)
+                        s.settimeout(5.0)
+                        dummy = recv_exact_sock(s, 1)
+                        if dummy is not None:
+                            vs = s
+                            break
+                        s.close()
+                    except Exception:
+                        pass
+                if not vs:
+                    self._cleanup()
+                    time.sleep(2.0)
+                    continue
+
+                cs = socket.create_connection(("127.0.0.1", 27183), timeout=2.0)
+                cs.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                vs.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                vs.settimeout(None)
+                self.video_sock = vs
+                self.ctrl_sock = cs
+
+                # Read 64-byte device name + 4-byte codec id
+                dev_meta = recv_exact_sock(vs, 64)
+                codec_id = recv_exact_sock(vs, 4)
+                if not dev_meta or not codec_id:
+                    raise RuntimeError("Missing scrcpy metadata")
+
+                self.active = True
+                while True:
+                    hdr = recv_exact_sock(vs, 12)
+                    if not hdr:
+                        break
+                    pts_and_flags, size = struct.unpack(">QI", hdr)
+                    if (pts_and_flags >> 63) & 1:
+                        _, w, h = struct.unpack(">III", hdr)
+                        if w > 0 and h > 0:
+                            SCREEN_W, SCREEN_H = int(w), int(h)
+                        continue
+                    if size <= 0 or size > 4 * 1024 * 1024:
+                        break
+                    payload = recv_exact_sock(vs, size)
+                    if not payload:
+                        break
+                    is_cfg = bool((pts_and_flags >> 62) & 1)
+                    is_key = bool((pts_and_flags >> 61) & 1)
+                    pts = pts_and_flags & ((1 << 61) - 1)
+                    if is_cfg:
+                        self.h264_config = payload
+                        self._broadcast(0, 0, payload)
+                    elif is_key:
+                        self.last_idr = (pts, payload)
+                        self._broadcast(1, pts, payload)
+                    else:
+                        self._broadcast(2, pts, payload)
+            except Exception:
+                pass
+            self._cleanup()
+            time.sleep(1.5)
+
+SCRCPY = ScrcpyEngine()
 INPUT_BRIDGE = FastInputBridge()
 
 def capture_raw_jpeg(force=False):
@@ -185,8 +373,12 @@ def capture_loop():
     while True:
         try:
             idle_for = time.time() - LAST_ACTIVE
+            # When 60fps H264 stream is active and no fallback JPEG needed recently, stay idle
+            if SCRCPY.active and LATEST_JPEG is not None and idle_for > 12:
+                time.sleep(0.5)
+                continue
             if LATEST_JPEG is not None and idle_for > 25:
-                time.sleep(0.35)
+                time.sleep(0.4)
                 continue
             res = capture_raw_jpeg()
             if res == b"UNCHANGED":
@@ -197,11 +389,11 @@ def capture_loop():
                     LATEST_JPEG = res
                     LATEST_SEQ += 1
                     FRAME_LOCK.notify_all()
-                time.sleep(0.005)
+                time.sleep(0.01 if not SCRCPY.active else 0.25)
             else:
-                time.sleep(0.25)
+                time.sleep(0.3)
         except Exception:
-            time.sleep(0.3)
+            time.sleep(0.35)
 
 def verify_stream_token(tok_str):
     if not BRIDGE_SECRET or not tok_str or "." not in tok_str:
@@ -238,7 +430,7 @@ def recv_exact(rfile, n):
         rem -= len(d)
     return b"".join(chunks)
 
-def handle_ws_client(handler):
+def handle_ws_client(handler, qs):
     key = (handler.headers.get("Sec-WebSocket-Key") or "").strip()
     if not key:
         return handler._send_json(400, {"error": "Missing WebSocket key"})
@@ -252,35 +444,63 @@ def handle_ws_client(handler):
     handler.close_connection = True
 
     sock = handler.connection
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     write_lock = threading.Lock()
-    ack_event = threading.Event()
-    ack_event.set()
     stop_event = threading.Event()
+    want_h264 = (qs.get("h264") or ["0"])[0] == "1" and SCRCPY.active
 
-    def sender():
-        last_seq = -1
-        while not stop_event.is_set():
-            if not ack_event.wait(timeout=1.0):
-                continue
-            if stop_event.is_set():
-                break
-            with FRAME_LOCK:
-                if LATEST_SEQ == last_seq or LATEST_JPEG is None:
-                    FRAME_LOCK.wait(timeout=0.5)
-                jpg = LATEST_JPEG
-                seq = LATEST_SEQ
-            if not jpg or seq == last_seq:
-                continue
-            ack_event.clear()
-            last_seq = seq
+    def send_ctrl_json(obj):
+        ws_send_frame(sock, write_lock, 0x1, json.dumps(obj).encode("utf-8"))
+
+    if want_h264:
+        send_ctrl_json({"mode": "h264", "w": SCREEN_W, "h": SCREEN_H})
+        sub_q = SCRCPY.add_sub()
+
+        def h264_sender():
             try:
-                ws_send_frame(sock, write_lock, 0x2, jpg)
+                while not stop_event.is_set() and SCRCPY.active:
+                    try:
+                        kind, pts, payload = sub_q.get(timeout=0.5)
+                    except queue.Empty:
+                        continue
+                    pkt = struct.pack(">BQ", kind, pts) + payload
+                    ws_send_frame(sock, write_lock, 0x2, pkt)
             except Exception:
+                pass
+            finally:
+                SCRCPY.remove_sub(sub_q)
                 stop_event.set()
-                break
 
-    t = threading.Thread(target=sender, daemon=True)
-    t.start()
+        t = threading.Thread(target=h264_sender, daemon=True)
+        t.start()
+    else:
+        send_ctrl_json({"mode": "jpeg", "w": SCREEN_W, "h": SCREEN_H})
+        credit_sem = threading.Semaphore(3)
+
+        def jpeg_sender():
+            last_seq = -1
+            while not stop_event.is_set():
+                if not credit_sem.acquire(timeout=1.0):
+                    continue
+                if stop_event.is_set():
+                    break
+                with FRAME_LOCK:
+                    if LATEST_SEQ == last_seq or LATEST_JPEG is None:
+                        FRAME_LOCK.wait(timeout=0.4)
+                    jpg = LATEST_JPEG
+                    seq = LATEST_SEQ
+                if not jpg or seq == last_seq:
+                    credit_sem.release()
+                    continue
+                last_seq = seq
+                try:
+                    ws_send_frame(sock, write_lock, 0x2, jpg)
+                except Exception:
+                    stop_event.set()
+                    break
+
+        t = threading.Thread(target=jpeg_sender, daemon=True)
+        t.start()
 
     try:
         while not stop_event.is_set():
@@ -319,8 +539,11 @@ def handle_ws_client(handler):
             if op in (0x1, 0x2):
                 touch_activity()
                 msg_s = data.decode("utf-8", "ignore")
-                if msg_s == "A":
-                    ack_event.set()
+                if msg_s == "A" and not want_h264:
+                    try:
+                        credit_sem.release()
+                    except Exception:
+                        pass
                     continue
                 try:
                     cmd = json.loads(msg_s)
@@ -332,10 +555,11 @@ def handle_ws_client(handler):
                     elif typ == "move":
                         INPUT_BRIDGE.move(cmd["x"], cmd["y"])
                     elif typ == "up":
-                        if not INPUT_BRIDGE.up(cmd["x"], cmd["y"]) and "sx" in cmd and "sy" in cmd:
-                            INPUT_BRIDGE.swipe(cmd["sx"], cmd["sy"], cmd["x"], cmd["y"], cmd.get("ms", 200))
+                        INPUT_BRIDGE.up(cmd["x"], cmd["y"], cmd.get("sx"), cmd.get("sy"), cmd.get("ms", 200))
                     elif typ == "swipe":
                         INPUT_BRIDGE.swipe(cmd["x1"], cmd["y1"], cmd["x2"], cmd["y2"], cmd.get("ms", 200))
+                    elif typ == "scroll":
+                        INPUT_BRIDGE.scroll(cmd["x"], cmd["y"], cmd.get("dx", 0), cmd.get("dy", 0))
                     elif typ == "key":
                         INPUT_BRIDGE.key(cmd["code"])
                     elif typ == "text":
@@ -346,7 +570,6 @@ def handle_ws_client(handler):
         pass
     finally:
         stop_event.set()
-        ack_event.set()
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -394,14 +617,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
         if path == "/health":
-            return self._send_json(200, {"ok": True})
+            return self._send_json(200, {"ok": True, "h264": SCRCPY.active})
         if not self._authed():
             return
         touch_activity()
 
         if path == "/ws":
-            return handle_ws_client(self)
+            return handle_ws_client(self, qs)
 
         if path == "/status":
             c, out, _ = run_adb(["shell", "getprop", "sys.boot_completed"], timeout=6)
@@ -414,41 +638,12 @@ class Handler(BaseHTTPRequestHandler):
                 "androidVersion": ver.strip() or "15",
                 "width": SCREEN_W,
                 "height": SCREEN_H,
+                "h264": SCRCPY.active,
             })
-
-        if path == "/stream.mjpg":
-            self.send_response(200)
-            self._cors()
-            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=sparkleframe")
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
-            self.send_header("X-Accel-Buffering", "no")
-            self.end_headers()
-            last_seq = -1
-            try:
-                while True:
-                    touch_activity()
-                    with FRAME_LOCK:
-                        if LATEST_SEQ == last_seq or LATEST_JPEG is None:
-                            FRAME_LOCK.wait(timeout=1.5)
-                        jpg = LATEST_JPEG
-                        seq = LATEST_SEQ
-                    if not jpg:
-                        continue
-                    last_seq = seq
-                    hdr = (
-                        b"--sparkleframe\r\n"
-                        b"Content-Type: image/jpeg\r\n"
-                        + f"Content-Length: {len(jpg)}\r\n\r\n".encode("ascii")
-                    )
-                    self.wfile.write(hdr + jpg + b"\r\n")
-                    self.wfile.flush()
-            except Exception:
-                return
 
         if path == "/frame.jpg" or path == "/screenshot":
             jpg = LATEST_JPEG or capture_raw_jpeg(force=True)
             if jpg and jpg != b"UNCHANGED":
-                qs = urllib.parse.parse_qs(parsed.query)
                 if path == "/frame.jpg" or (qs.get("fmt") or [""])[0] == "jpg":
                     self.send_response(200)
                     self._cors()
@@ -547,6 +742,6 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Unknown endpoint"})
 
 if __name__ == "__main__":
-    t = threading.Thread(target=capture_loop, daemon=True)
-    t.start()
+    threading.Thread(target=SCRCPY.run_forever, daemon=True).start()
+    threading.Thread(target=capture_loop, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
