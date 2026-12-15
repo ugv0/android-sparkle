@@ -1,10 +1,6 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://tobacco-grip-yields-reviewer.trycloudflare.com",
-  "started_at": 1797320255,
-  "updated_at": 1797320788,
-  "cycle_minutes": 300,
-  "run_id": "49489614952"
+  "phase": "idle",
+  "adb_ready": false,
+  "tunnel_url": "",
+  "cycle_minutes": 300
 }
