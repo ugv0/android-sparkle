@@ -1,10 +1,10 @@
 {
-  "phase": "starting_display_and_tunnel",
+  "phase": "booting_android",
   "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "",
+  "tunnel_url": "https://tobacco-grip-yields-reviewer.trycloudflare.com",
   "started_at": 1797320255,
-  "updated_at": 1797320307,
+  "updated_at": 1797320313,
   "cycle_minutes": 300,
   "run_id": "49489614952"
 }
