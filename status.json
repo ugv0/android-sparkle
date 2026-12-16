@@ -1,10 +1,10 @@
 {
-  "phase": "installing_packages",
+  "phase": "installing_android",
   "adb_ready": false,
-  "kvm": false,
+  "kvm": true,
   "tunnel_url": "",
   "started_at": 1797395871,
-  "updated_at": 1797395871,
+  "updated_at": 1797395882,
   "cycle_minutes": 300,
   "run_id": "49719771905"
 }
