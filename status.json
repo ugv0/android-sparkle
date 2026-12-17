@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://louis-simon-bradley-ala.trycloudflare.com",
-  "started_at": 1797506684,
-  "updated_at": 1797524440,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1797535783,
+  "updated_at": 1797535783,
   "cycle_minutes": 300,
-  "run_id": "50041664715"
+  "run_id": "50138682044"
 }
