@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://career-chocolate-raw-animals.trycloudflare.com",
   "started_at": 1797553518,
-  "updated_at": 1797553596,
+  "updated_at": 1797553634,
   "cycle_minutes": 300,
   "run_id": "50181634527"
 }
