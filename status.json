@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://changed-longer-housewares-languages.trycloudflare.com",
-  "started_at": 1797591285,
-  "updated_at": 1797608985,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1797622023,
+  "updated_at": 1797622023,
   "cycle_minutes": 300,
-  "run_id": "50280437610"
+  "run_id": "50371400334"
 }
