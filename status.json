@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://physically-kijiji-peterson-cricket.trycloudflare.com",
   "started_at": 1797622023,
-  "updated_at": 1797622127,
+  "updated_at": 1797622166,
   "cycle_minutes": 300,
   "run_id": "50371400334"
 }
