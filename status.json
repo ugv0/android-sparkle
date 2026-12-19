@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://unions-tabs-bios-california.trycloudflare.com",
   "started_at": 1797724468,
-  "updated_at": 1797724542,
+  "updated_at": 1797724580,
   "cycle_minutes": 300,
   "run_id": "50549367336"
 }
