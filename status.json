@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://proud-reduction-farming-beyond.trycloudflare.com",
   "started_at": 1797639787,
-  "updated_at": 1797639862,
+  "updated_at": 1797639906,
   "cycle_minutes": 300,
   "run_id": "50408997853"
 }
