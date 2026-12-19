@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://endif-tribune-computation-arc.trycloudflare.com",
-  "started_at": 1797675972,
-  "updated_at": 1797693681,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1797706740,
+  "updated_at": 1797706740,
   "cycle_minutes": 300,
-  "run_id": "50476114638"
+  "run_id": "50526816083"
 }
