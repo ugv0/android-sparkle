@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
+  "phase": "installing_android",
+  "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "https://wifi-targets-interactive-preliminary.trycloudflare.com",
-  "started_at": 1797793163,
-  "updated_at": 1797810887,
+  "tunnel_url": "",
+  "started_at": 1797810901,
+  "updated_at": 1797810927,
   "cycle_minutes": 300,
-  "run_id": "50666507354"
+  "run_id": "50691833501"
 }
