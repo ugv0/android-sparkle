@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://cameras-handmade-buildings-stewart.trycloudflare.com",
-  "started_at": 1797762752,
-  "updated_at": 1797780475,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1797793163,
+  "updated_at": 1797793163,
   "cycle_minutes": 300,
-  "run_id": "50613826305"
+  "run_id": "50666507354"
 }
