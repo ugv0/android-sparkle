@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://tab-enjoying-logs-andrea.trycloudflare.com",
   "started_at": 1797828614,
-  "updated_at": 1797828711,
+  "updated_at": 1797828749,
   "cycle_minutes": 300,
   "run_id": "50722376154"
 }
