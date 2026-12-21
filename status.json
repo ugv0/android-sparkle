@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://envelope-creativity-dubai-assessment.trycloudflare.com",
   "started_at": 1797856332,
-  "updated_at": 1797856407,
+  "updated_at": 1797856453,
   "cycle_minutes": 300,
   "run_id": "50801301416"
 }
