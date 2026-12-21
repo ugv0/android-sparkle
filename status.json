@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
+  "phase": "installing_android",
+  "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "https://wedding-scenes-mines-flexible.trycloudflare.com",
-  "started_at": 1797810901,
-  "updated_at": 1797828600,
+  "tunnel_url": "",
+  "started_at": 1797828614,
+  "updated_at": 1797828626,
   "cycle_minutes": 300,
-  "run_id": "50691833501"
+  "run_id": "50722376154"
 }
