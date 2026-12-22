@@ -1,10 +1,10 @@
 {
-  "phase": "starting_display_and_tunnel",
+  "phase": "booting_android",
   "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "",
+  "tunnel_url": "https://providers-players-upload-establishing.trycloudflare.com",
   "started_at": 1797960077,
-  "updated_at": 1797960159,
+  "updated_at": 1797960167,
   "cycle_minutes": 300,
   "run_id": "51121584309"
 }
