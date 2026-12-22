@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://exploration-indices-highlighted-officially.trycloudflare.com",
-  "started_at": 1797891627,
-  "updated_at": 1797909333,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1797916214,
+  "updated_at": 1797916214,
   "cycle_minutes": 300,
-  "run_id": "50913100882"
+  "run_id": "50978439917"
 }
