@@ -1,10 +1,10 @@
 {
-  "phase": "starting_display_and_tunnel",
+  "phase": "booting_android",
   "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "",
+  "tunnel_url": "https://condition-conscious-theta-actors.trycloudflare.com",
   "started_at": 1798027039,
-  "updated_at": 1798027102,
+  "updated_at": 1798027107,
   "cycle_minutes": 300,
   "run_id": "51326326063"
 }
