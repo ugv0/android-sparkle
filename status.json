@@ -2,9 +2,9 @@
   "phase": "online",
   "adb_ready": true,
   "kvm": true,
-  "tunnel_url": "",
+  "tunnel_url": "https://websites-donors-surfing-took.trycloudflare.com",
   "started_at": 1798113824,
-  "updated_at": 1798113987,
+  "updated_at": 1798114054,
   "cycle_minutes": 300,
   "run_id": "51581028968"
 }
