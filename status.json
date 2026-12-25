@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://controversy-enable-bridge-sphere.trycloudflare.com",
   "started_at": 1798199654,
-  "updated_at": 1798199734,
+  "updated_at": 1798199773,
   "cycle_minutes": 300,
   "run_id": "51780937596"
 }
