@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://receptors-generator-gui-labor.trycloudflare.com",
   "started_at": 1798312487,
-  "updated_at": 1798312569,
+  "updated_at": 1798312607,
   "cycle_minutes": 300,
   "run_id": "51995477854"
 }
