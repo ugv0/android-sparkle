@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://assignment-gold-malpractice-platinum.trycloudflare.com",
-  "started_at": 1798230143,
-  "updated_at": 1798247855,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798258321,
+  "updated_at": 1798258321,
   "cycle_minutes": 300,
-  "run_id": "51842864249"
+  "run_id": "51895017967"
 }
