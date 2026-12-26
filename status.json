@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://variables-offered-episodes-fun.trycloudflare.com",
-  "started_at": 1798284269,
-  "updated_at": 1798301969,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798312487,
+  "updated_at": 1798312487,
   "cycle_minutes": 300,
-  "run_id": "51940732381"
+  "run_id": "51995477854"
 }
