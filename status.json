@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
+  "phase": "installing_android",
+  "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "https://receptors-generator-gui-labor.trycloudflare.com",
-  "started_at": 1798312487,
-  "updated_at": 1798330206,
+  "tunnel_url": "",
+  "started_at": 1798330219,
+  "updated_at": 1798330232,
   "cycle_minutes": 300,
-  "run_id": "51995477854"
+  "run_id": "52023866274"
 }
