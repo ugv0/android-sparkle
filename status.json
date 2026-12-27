@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://produced-tasks-borough-involvement.trycloudflare.com",
-  "started_at": 1798371178,
-  "updated_at": 1798388897,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798399342,
+  "updated_at": 1798399342,
   "cycle_minutes": 300,
-  "run_id": "52102185357"
+  "run_id": "52159053999"
 }
