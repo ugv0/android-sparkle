@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://infants-cloud-realistic-ends.trycloudflare.com",
-  "started_at": 1798347975,
-  "updated_at": 1798365718,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798371178,
+  "updated_at": 1798371178,
   "cycle_minutes": 300,
-  "run_id": "52053171208"
+  "run_id": "52102185357"
 }
