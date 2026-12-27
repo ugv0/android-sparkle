@@ -1,10 +1,10 @@
 {
-  "phase": "starting_display_and_tunnel",
+  "phase": "booting_android",
   "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "",
+  "tunnel_url": "https://produced-tasks-borough-involvement.trycloudflare.com",
   "started_at": 1798371178,
-  "updated_at": 1798371245,
+  "updated_at": 1798371251,
   "cycle_minutes": 300,
   "run_id": "52102185357"
 }
