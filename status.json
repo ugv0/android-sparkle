@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://standing-merit-dial-summaries.trycloudflare.com",
-  "started_at": 1798434843,
-  "updated_at": 1798452548,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798465841,
+  "updated_at": 1798465841,
   "cycle_minutes": 300,
-  "run_id": "52223182663"
+  "run_id": "52308671896"
 }
