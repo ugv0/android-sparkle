@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://delivering-wash-translation-san.trycloudflare.com",
-  "started_at": 1798502522,
-  "updated_at": 1798520281,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798550141,
+  "updated_at": 1798550141,
   "cycle_minutes": 300,
-  "run_id": "52413312034"
+  "run_id": "52528562941"
 }
