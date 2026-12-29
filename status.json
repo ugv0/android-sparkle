@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://organizer-amended-pray-tape.trycloudflare.com",
-  "started_at": 1798465841,
-  "updated_at": 1798483542,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798502522,
+  "updated_at": 1798502522,
   "cycle_minutes": 300,
-  "run_id": "52308671896"
+  "run_id": "52413312034"
 }
