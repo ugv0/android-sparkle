@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://symantec-boards-loans-derek.trycloudflare.com",
-  "started_at": 1798605426,
-  "updated_at": 1798623176,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798633783,
+  "updated_at": 1798633783,
   "cycle_minutes": 300,
-  "run_id": "52680282087"
+  "run_id": "52750166438"
 }
