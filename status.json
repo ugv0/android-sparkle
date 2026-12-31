@@ -1,10 +1,10 @@
 {
-  "phase": "online",
-  "adb_ready": true,
-  "kvm": true,
-  "tunnel_url": "https://creature-shareware-procurement-tool.trycloudflare.com",
-  "started_at": 1798664424,
-  "updated_at": 1798682139,
+  "phase": "installing_packages",
+  "adb_ready": false,
+  "kvm": false,
+  "tunnel_url": "",
+  "started_at": 1798692184,
+  "updated_at": 1798692184,
   "cycle_minutes": 300,
-  "run_id": "52838928280"
+  "run_id": "52903254761"
 }
