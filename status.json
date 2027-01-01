@@ -1,10 +1,10 @@
 {
-  "phase": "booting_android",
-  "adb_ready": false,
+  "phase": "online",
+  "adb_ready": true,
   "kvm": true,
   "tunnel_url": "https://inc-joined-removal-constraint.trycloudflare.com",
   "started_at": 1798779473,
-  "updated_at": 1798779544,
+  "updated_at": 1798779591,
   "cycle_minutes": 300,
   "run_id": "53091425505"
 }
