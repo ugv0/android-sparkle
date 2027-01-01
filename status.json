@@ -1,10 +1,10 @@
 {
-  "phase": "installing_android",
+  "phase": "starting_display_and_tunnel",
   "adb_ready": false,
   "kvm": true,
   "tunnel_url": "",
   "started_at": 1798839158,
-  "updated_at": 1798839168,
+  "updated_at": 1798839211,
   "cycle_minutes": 300,
   "run_id": "53202839250"
 }
