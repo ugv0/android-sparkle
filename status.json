@@ -1,10 +1,10 @@
 {
-  "phase": "starting_display_and_tunnel",
+  "phase": "booting_android",
   "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "",
+  "tunnel_url": "https://learning-lid-alex-tribunal.trycloudflare.com",
   "started_at": 1798810003,
-  "updated_at": 1798810073,
+  "updated_at": 1798810079,
   "cycle_minutes": 300,
   "run_id": "53144913169"
 }
