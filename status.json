@@ -1,10 +1,10 @@
 {
-  "phase": "starting_display_and_tunnel",
+  "phase": "booting_android",
   "adb_ready": false,
   "kvm": true,
-  "tunnel_url": "",
+  "tunnel_url": "https://interpretation-ceremony-priorities-myers.trycloudflare.com",
   "started_at": 1798890846,
-  "updated_at": 1798890921,
+  "updated_at": 1798890928,
   "cycle_minutes": 300,
   "run_id": "53293664075"
 }
